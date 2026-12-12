@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pro Studio Flat-to-360° Skybox & Equirectangular Engine</title>
+<style>
+  :root {
+    --bg: #090b10;
+    --panel: #12151e;
+    --card: #161a24;
+    --border: #242b3a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --emerald: #10b981;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -0.01em; }
+  header span { font-size: 12px; color: var(--muted); }
+  .layout {
+    display: grid;
+    grid-template-columns: 370px 1fr;
+    flex: 1;
+    min-height: 0;
+  }
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .control-header span.val { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.38; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    background: #232938;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    background: var(--accent-hover);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+  .upload-box {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: rgba(255, 255, 255, 0.015);
+  }
+  .upload-box:hover {
+    border-color: var(--accent);
+    background: rgba(59, 130, 246, 0.08);
+  }
+  .upload-box input { display: none; }
+  .res-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.15);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .modes-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .mode-btn {
+    background: #0e1118;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .mode-btn:hover {
+    border-color: #475569;
+    background: #181d29;
+  }
+  .mode-btn.active {
+    border-color: var(--accent);
+    background: rgba(59, 130, 246, 0.15);
+  }
+  .mode-btn .mode-title {
+    font-size: 12px;
+    font-weight: 650;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mode-btn .mode-desc {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .mode-btn.active .mode-title { color: #93c5fd; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button.primary {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: #202636;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button.secondary:hover { background: #2b3347; }
+  .main {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    overflow-y: auto;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .card-header h2 { margin: 0; font-size: 14.5px; font-weight: 650; }
+  canvas {
+    width: 100%;
+    border-radius: 8px;
+    background: #07090d;
+    display: block;
+  }
+  #viewerCanvas {
+    height: 460px;
+    cursor: grab;
+    touch-action: none;
+  }
+  #viewerCanvas:active { cursor: grabbing; }
+  #equiCanvas {
+    aspect-ratio: 2 / 1;
+  }
+  .faces-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .face-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    background: #10131b;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .face-item canvas { aspect-ratio: 1 / 1; }
+  .face-item span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .face-item button { width: 100%; padding: 6px; font-size: 11px; }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    .faces-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Pro Studio Flat-to-360° Skybox & Equirectangular Engine</h1>
+    <span>Silky Smooth Overhead Cap Blend • Fast 60 FPS Viewer • Zero Scratches & Zero Lines</span>
+  </div>
+  <div class="btn-row">
+    <button class="secondary" id="resetGridBtn">Load Default Flat Photo</button>
+    <button class="primary" id="downloadAllBtn">Download All 6 Roblox Faces</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <label class="upload-box" id="uploadBox">
+      <strong>Upload Any Regular Flat Photo</strong>
+      <div class="hint" style="margin-top:3px;">16:9, 4:3, 2:1, Square, Wallpapers, Landscapes</div>
+      <div class="res-badge" id="srcInfoBadge">Input: 1600 × 900 Flat Photo (Zero-Seam Default)</div>
+      <input type="file" id="fileInput" accept="image/*" />
+    </label>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>360° Synthesis & Projection Engine</span>
+      </div>
+      <div class="modes-grid" id="modesGrid">
+        <button type="button" class="mode-btn active" data-mode="studioSynth">
+          <span class="mode-title"><span>1. Pro Studio 360° Synthesis</span><span>Default</span></span>
+          <span class="mode-desc">Silky smooth radial-feathered overhead sky/ground cap + multi-band seam dissolve (zero scratches)</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="hdriSquish">
+          <span class="mode-title"><span>2. HDRI Sideways Pole Squish</span><span>2:1 Classic</span></span>
+          <span class="mode-desc">Stretches top & bottom sideways across the 2:1 output with smooth back-seam dissolve</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="pureMirror">
+          <span class="mode-title"><span>3. Pure Mirror-Outpaint 360°</span><span>Symmetrical</span></span>
+          <span class="mode-desc">Continuous symmetrical reflection around 360° with smooth pole cap</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="zenithArch">
+          <span class="mode-title"><span>4. Zenith Arch Dome</span><span>Over-Top</span></span>
+          <span class="mode-desc">Curves the top sky smoothly over the zenith to the opposite side</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="cylinder">
+          <span class="mode-title"><span>5. Straight Cylinder Wrap</span><span>No Pole Warp</span></span>
+          <span class="mode-desc">Wraps the flat photo straight around the horizon with multi-band seam healing</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Overhead Sky & Ground Cap Blend</span>
+        <span class="val" id="poleCapVal">100.0%</span>
+      </div>
+      <input type="range" id="poleCap" min="0" max="100" step="0.5" value="100.0" />
+      <div class="hint">Feathers smoothly from horizon clouds into a soft, crease-free overhead sky & ground dome—zero scratches or sharp folds.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Cap Feather Softness</span>
+        <span class="val" id="capSoftnessVal">75.0%</span>
+      </div>
+      <input type="range" id="capSoftness" min="10" max="100" step="0.5" value="75.0" />
+      <div class="hint">Higher softness widens the transition zone and smooths out mirror folds so overhead clouds blend like real air.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Multi-Band Seam Inpaint</span>
+        <span class="val" id="seamBlendVal">65.0%</span>
+      </div>
+      <input type="range" id="seamBlend" min="0" max="100" step="0.5" value="65.0" />
+      <div class="hint">Separates color illumination from fine texture across the back seam so mismatched edges fuse with zero vertical line.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Horizontal Widen (Infinite)</span>
+        <span class="val" id="widenVal">1.00×</span>
+      </div>
+      <input type="range" id="widen" min="0.25" max="10.00" step="0.01" value="1.00" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Anti-Curve Horizon Straightener</span>
+        <span class="val" id="antiCurveVal">0.000</span>
+      </div>
+      <input type="range" id="antiCurve" min="-0.60" max="0.60" step="0.001" value="0.000" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Sky / Ground Edge Cushion</span>
+        <span class="val" id="vCushionVal">12.0%</span>
+      </div>
+      <input type="range" id="vCushion" min="0" max="40" step="0.1" value="12.0" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Vertical Horizon Shift</span>
+        <span class="val" id="horizonShiftVal">0.0%</span>
+      </div>
+      <input type="range" id="horizonShift" min="-45" max="45" step="0.1" value="0.0" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Camera Preview FOV</span>
+        <span class="val" id="cameraFovVal">68° (~32mm)</span>
+      </div>
+      <input type="range" id="cameraFov" min="40" max="110" step="1" value="68" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Roblox Cubemap Resolution</span>
+        <span class="val" id="faceSizeVal">1024 px</span>
+      </div>
+      <input type="range" id="faceSize" min="512" max="2048" step="512" value="1024" />
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="card">
+      <div class="card-header">
+        <h2>360° Pro Camera View (Drag to Look Around • Scroll to Zoom)</h2>
+        <div class="btn-row">
+          <button class="secondary" onclick="setCamera(0, 4)">Front</button>
+          <button class="secondary" onclick="setCamera(90, 4)">Right</button>
+          <button class="secondary" onclick="setCamera(180, 4)">Back (Seam Test)</button>
+          <button class="secondary" onclick="setCamera(-90, 4)">Left</button>
+          <button class="secondary" onclick="setCamera(0, 88)">Look Straight Up</button>
+          <button class="secondary" onclick="setCamera(0, -88)">Look Straight Down</button>
+        </div>
+      </div>
+      <canvas id="viewerCanvas"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Generated 2:1 Equirectangular Output (Converted from Flat Photo)</h2>
+        <button class="primary" id="downloadEquiBtn">Download 2:1 Equirectangular PNG</button>
+      </div>
+      <canvas id="equiCanvas" width="1400" height="700"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Roblox Studio Skybox Faces (Cubemap Export)</h2>
+      </div>
+      <div class="faces-grid" id="facesGrid"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+const equiCanvas = document.getElementById('equiCanvas');
+const equiCtx = equiCanvas.getContext('2d');
+const viewerCanvas = document.getElementById('viewerCanvas');
+const viewerCtx = viewerCanvas.getContext('2d', { alpha: false });
+
+let srcCanvas = document.createElement('canvas');
+let srcCtx = srcCanvas.getContext('2d');
+let srcData = null;
+let lowFreqData = null;
+let midFreqData = null;
+let equiBufferData = null;
+let activeMode = 'studioSynth';
+
+const controls = {
+  poleCap: document.getElementById('poleCap'),
+  capSoftness: document.getElementById('capSoftness'),
+  seamBlend: document.getElementById('seamBlend'),
+  widen: document.getElementById('widen'),
+  antiCurve: document.getElementById('antiCurve'),
+  vCushion: document.getElementById('vCushion'),
+  horizonShift: document.getElementById('horizonShift'),
+  cameraFov: document.getElementById('cameraFov'),
+  faceSize: document.getElementById('faceSize')
+};
+
+/* ============================================================================
+   ULTRA-FAST 2D CANVAS VIEWER WITH PRECOMPUTED TRIG LUT & 32-BIT PIXEL WRITES
+   Works in 100% of browsers & sandboxed iframes (even when WebGL is disabled
+   or NPOT textures are blocked). Uses precomputed row/col ray tables and
+   Uint32Array pixel writes for instant 60+ FPS dragging & zooming!
+============================================================================ */
+let camYaw = 0;
+let camPitch = 4;
+let velYaw = 0;
+let velPitch = 0;
+let isDragging = false;
+let lastX = 0, lastY = 0;
+let viewerDrawQueued = false;
+let settleViewerTimer = null;
+
+// Precomputed 16384-entry asin & atan2 lookup tables for zero-transcendental inner loop
+const ASIN_LUT_SIZE = 16384;
+const asinLut = new Float32Array(ASIN_LUT_SIZE + 1);
+for (let i = 0; i <= ASIN_LUT_SIZE; i++) {
+  const y = (i / ASIN_LUT_SIZE) * 2 - 1;
+  asinLut[i] = Math.asin(Math.max(-1, Math.min(1, y)));
+}
+
+function fastAtan2(y, x) {
+  const absX = Math.abs(x);
+  const absY = Math.abs(y);
+  const a = Math.min(absX, absY) / (Math.max(absX, absY) + 1e-12);
+  const s = a * a;
+  let r = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a;
+  if (absY > absX) r = 1.57079637 - r;
+  if (x < 0) r = 3.14159274 - r;
+  if (y < 0) r = -r;
+  return r;
+}
+
+function scheduleViewerDraw(isDraft = true) {
+  if (isDraft) {
+    clearTimeout(settleViewerTimer);
+    settleViewerTimer = setTimeout(() => drawViewerFrame(false), 90);
+  }
+  if (viewerDrawQueued) return;
+  viewerDrawQueued = true;
+  requestAnimationFrame(() => drawViewerFrame(isDraft));
+}
+
+function drawViewerFrame(isDraft = false) {
+  viewerDrawQueued = false;
+
+  const moving = isDragging || Math.abs(velYaw) > 0.02 || Math.abs(velPitch) > 0.02;
+  if (!isDragging && (Math.abs(velYaw) > 0.02 || Math.abs(velPitch) > 0.02)) {
+    camYaw += velYaw;
+    camPitch = Math.max(-89.8, Math.min(89.8, camPitch + velPitch));
+    velYaw *= 0.86;
+    velPitch *= 0.86;
+    scheduleViewerDraw(true);
+  }
+
+  if (!equiBufferData || !viewerCtx) return;
+
+  const rect = viewerCanvas.getBoundingClientRect();
+  const scale = (isDraft || moving) ? 0.55 : 1.0;
+  const w = Math.max(320, Math.floor(rect.width * scale));
+  const h = Math.max(200, Math.floor(rect.height * scale));
+  if (viewerCanvas.width !== w || viewerCanvas.height !== h) {
+    viewerCanvas.width = w;
+    viewerCanvas.height = h;
+  }
+
+  const outImg = viewerCtx.createImageData(w, h);
+  const out32 = new Uint32Array(outImg.data.buffer);
+
+  const eqW = equiBufferData.width;
+  const eqH = equiBufferData.height;
+  const eq32 = new Uint32Array(equiBufferData.data.buffer);
+
+  const yawRad = (camYaw * Math.PI) / 180;
+  const pitchRad = (camPitch * Math.PI) / 180;
+  const cosY = Math.cos(yawRad), sinY = Math.sin(yawRad);
+  const cosP = Math.cos(pitchRad), sinP = Math.sin(pitchRad);
+
+  const fovRad = (parseFloat(controls.cameraFov.value) * Math.PI) / 180;
+  const invF = Math.tan(fovRad * 0.5);
+  const aspect = w / h;
+
+  const nxArr = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    nxArr[x] = (2 * ((x + 0.5) / w) - 1) * aspect * invF;
+  }
+
+  const invTwoPi = 1 / (2 * Math.PI);
+  const invPi = 1 / Math.PI;
+  const halfLut = ASIN_LUT_SIZE * 0.5;
+  const eqWMask = eqW - 1;
+  const eqHMax = eqH - 1;
+
+  let ptr = 0;
+  for (let y = 0; y < h; y++) {
+    const ny = (1 - 2 * ((y + 0.5) / h)) * invF;
+    const py = ny * cosP + sinP;
+    const pz = -ny * sinP + cosP;
+    const pzCosY = pz * cosY;
+    const pzSinY = pz * sinY;
+    const ny2Plus1 = ny * ny + 1;
+
+    for (let x = 0; x < w; x++) {
+      const nx = nxArr[x];
+      const invLen = 1 / Math.sqrt(nx * nx + ny2Plus1);
+
+      const wy = py * invLen;
+      const wx = (nx * cosY + pzSinY) * invLen;
+      const wz = (-nx * sinY + pzCosY) * invLen;
+
+      const lon = fastAtan2(wx, wz);
+      const latIdx = Math.max(0, Math.min(ASIN_LUT_SIZE, ((wy + 1) * halfLut) | 0));
+      const lat = asinLut[latIdx];
+
+      const u = lon * invTwoPi + 0.5;
+      const v = 0.5 - lat * invPi;
+
+      let sx = (u * eqW) | 0;
+      sx = ((sx % eqW) + eqW) % eqW;
+      let sy = (v * eqHMax) | 0;
+      if (sy < 0) sy = 0;
+      else if (sy > eqHMax) sy = eqHMax;
+
+      out32[ptr++] = eq32[sy * eqW + sx];
+    }
+  }
+
+  viewerCtx.putImageData(outImg, 0, 0);
+}
+
+let cameraTweenId = null;
+function setCamera(targetYaw, targetPitch) {
+  velYaw = 0;
+  velPitch = 0;
+  if (cameraTweenId) cancelAnimationFrame(cameraTweenId);
+
+  const startYaw = camYaw;
+  const startPitch = camPitch;
+  let deltaYaw = ((targetYaw - startYaw + 540) % 360) - 180;
+  const deltaPitch = targetPitch - startPitch;
+  const startTime = performance.now();
+  const duration = 300;
+
+  function step(now) {
+    const t = Math.min(1, (now - startTime) / duration);
+    const ease = 1 - Math.pow(1 - t, 3);
+    camYaw = startYaw + deltaYaw * ease;
+    camPitch = startPitch + deltaPitch * ease;
+    drawViewerFrame(t < 1);
+    if (t < 1) {
+      cameraTweenId = requestAnimationFrame(step);
+    } else {
+      cameraTweenId = null;
+    }
+  }
+  cameraTweenId = requestAnimationFrame(step);
+}
+
+viewerCanvas.addEventListener('pointerdown', e => {
+  if (cameraTweenId) cancelAnimationFrame(cameraTweenId);
+  isDragging = true;
+  velYaw = 0;
+  velPitch = 0;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  viewerCanvas.setPointerCapture(e.pointerId);
+});
+
+viewerCanvas.addEventListener('pointermove', e => {
+  if (!isDragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+
+  const sens = 0.25 * (parseFloat(controls.cameraFov.value) / 68);
+  velYaw = -dx * sens;
+  velPitch = dy * sens;
+  camYaw += velYaw;
+  camPitch = Math.max(-89.8, Math.min(89.8, camPitch + velPitch));
+  scheduleViewerDraw(true);
+});
+
+viewerCanvas.addEventListener('pointerup', e => {
+  if (!isDragging) return;
+  isDragging = false;
+  viewerCanvas.releasePointerCapture(e.pointerId);
+  scheduleViewerDraw(true);
+});
+
+viewerCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const currentFov = parseFloat(controls.cameraFov.value);
+  const nextFov = Math.max(40, Math.min(110, currentFov + Math.sign(e.deltaY) * 3));
+  controls.cameraFov.value = nextFov;
+  updateLabels();
+  scheduleViewerDraw(true);
+}, { passive: false });
+
+/* ============================================================================
+   PRO STUDIO 360° SYNTHESIS & EQUIRECTANGULAR ENGINE
+============================================================================ */
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeMode = btn.dataset.mode;
+
+    if (activeMode === 'studioSynth') {
+      controls.poleCap.value = 100.0;
+      controls.capSoftness.value = 75.0;
+      controls.seamBlend.value = 65.0;
+      controls.vCushion.value = 12.0;
+    } else if (activeMode === 'hdriSquish') {
+      controls.poleCap.value = 100.0;
+      controls.seamBlend.value = 65.0;
+      controls.vCushion.value = 12.0;
+    } else if (activeMode === 'pureMirror') {
+      controls.poleCap.value = 85.0;
+      controls.seamBlend.value = 100.0;
+      controls.vCushion.value = 14.0;
+    } else if (activeMode === 'zenithArch') {
+      controls.poleCap.value = 100.0;
+      controls.seamBlend.value = 65.0;
+      controls.vCushion.value = 10.0;
+    } else if (activeMode === 'cylinder') {
+      controls.poleCap.value = 0.0;
+      controls.seamBlend.value = 65.0;
+      controls.vCushion.value = 10.0;
+    }
+    renderAll(false);
+  });
+});
+
+function fovToLensLabel(fov) {
+  const mm = Math.round(21.63 / Math.tan((fov * Math.PI) / 360));
+  return `${Math.round(fov)}° (~${mm}mm)`;
+}
+
+function updateLabels() {
+  document.getElementById('poleCapVal').textContent = parseFloat(controls.poleCap.value).toFixed(1) + '%';
+  document.getElementById('capSoftnessVal').textContent = parseFloat(controls.capSoftness.value).toFixed(1) + '%';
+  document.getElementById('seamBlendVal').textContent = parseFloat(controls.seamBlend.value).toFixed(1) + '%';
+  document.getElementById('widenVal').textContent = parseFloat(controls.widen.value).toFixed(2) + '×';
+  document.getElementById('antiCurveVal').textContent = parseFloat(controls.antiCurve.value).toFixed(3);
+  document.getElementById('vCushionVal').textContent = parseFloat(controls.vCushion.value).toFixed(1) + '%';
+  document.getElementById('horizonShiftVal').textContent = parseFloat(controls.horizonShift.value).toFixed(1) + '%';
+  document.getElementById('cameraFovVal').textContent = fovToLensLabel(parseFloat(controls.cameraFov.value));
+  document.getElementById('faceSizeVal').textContent = controls.faceSize.value + ' px';
+}
+
+function rebuildFilterPyramids() {
+  if (!srcCanvas.width || !srcCanvas.height) return;
+
+  const lw = Math.max(64, Math.round(srcCanvas.width / 8));
+  const lh = Math.max(32, Math.round(srcCanvas.height / 8));
+  const tmpLow = document.createElement('canvas');
+  tmpLow.width = lw;
+  tmpLow.height = lh;
+  const lctx = tmpLow.getContext('2d');
+  lctx.filter = 'blur(8px)';
+  lctx.drawImage(srcCanvas, -8, -8, lw + 16, lh + 16);
+  lowFreqData = lctx.getImageData(0, 0, lw, lh);
+
+  const mw = Math.max(128, Math.round(srcCanvas.width / 4));
+  const mh = Math.max(64, Math.round(srcCanvas.height / 4));
+  const tmpMid = document.createElement('canvas');
+  tmpMid.width = mw;
+  tmpMid.height = mh;
+  const mctx = tmpMid.getContext('2d');
+  mctx.filter = 'blur(4px)';
+  mctx.drawImage(srcCanvas, -4, -4, mw + 8, mh + 8);
+  midFreqData = mctx.getImageData(0, 0, mw, mh);
+}
+
+function buildDefaultFlatPhoto() {
+  const w = 1600, h = 900;
+  srcCanvas.width = w;
+  srcCanvas.height = h;
+  const img = srcCtx.createImageData(w, h);
+  const d = img.data;
+
+  function hash2(x, y) {
+    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+  function noise2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    return (hash2(xi, yi) * (1 - u) + hash2(xi + 1, yi) * u) * (1 - v) +
+           (hash2(xi, yi + 1) * (1 - u) + hash2(xi + 1, yi + 1) * u) * v;
+  }
+  function fbm(x, y, oct) {
+    let val = 0, amp = 0.5, freq = 1;
+    for (let i = 0; i < oct; i++) {
+      val += amp * noise2(x * freq, y * freq);
+      freq *= 2.03;
+      amp *= 0.5;
+    }
+    return val;
+  }
+
+  const horizonY = 0.54;
+
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+
+      let r = 0, g = 0, b = 0;
+
+      if (v <= horizonY) {
+        const skyH = Math.max(0, Math.min(1, (horizonY - v) / horizonY));
+        const sunGlow = Math.exp(-Math.pow((u - 0.52) / 0.32, 2) - Math.pow((horizonY - v) / 0.24, 2));
+
+        r = 46 + (1 - skyH) * 145 + sunGlow * 85;
+        g = 102 + (1 - skyH) * 105 + sunGlow * 55;
+        b = 188 + (1 - skyH) * 38 + sunGlow * 15;
+
+        const persp = 0.35 + skyH * 1.4;
+        const cx = (u - 0.5) * 4.5 / persp + 3.2;
+        const cy = skyH * 3.8 + 1.4;
+        const cloud = fbm(cx, cy, 5);
+        const density = Math.max(0, (cloud - 0.44) / 0.56);
+        if (density > 0) {
+          const alpha = Math.min(0.95, density * 1.65 * Math.min(1, (horizonY - v) * 14));
+          const shade = 0.68 + 0.32 * cloud + sunGlow * 0.28;
+          const cr = Math.min(255, (238 + sunGlow * 35) * shade);
+          const cg = Math.min(255, (224 + sunGlow * 20) * shade);
+          const cb = Math.min(255, (218 - sunGlow * 12) * shade);
+          r = r * (1 - alpha) + cr * alpha;
+          g = g * (1 - alpha) + cg * alpha;
+          b = b * (1 - alpha) + cb * alpha;
+        }
+      } else {
+        const depth = Math.min(1, (v - horizonY) / (1 - horizonY));
+        const sunPath = Math.exp(-Math.pow((u - 0.52) / (0.08 + depth * 0.16), 2));
+        const ripple = fbm(u * 35, depth * 55, 3);
+
+        r = (48 - depth * 28) + sunPath * (145 * (0.4 + 0.6 * ripple));
+        g = (84 - depth * 42) + sunPath * (115 * (0.4 + 0.6 * ripple));
+        b = (128 - depth * 54) + sunPath * (75 * (0.4 + 0.6 * ripple));
+      }
+
+      const idx = (y * w + x) * 4;
+      d[idx] = Math.min(255, Math.max(0, r));
+      d[idx + 1] = Math.min(255, Math.max(0, g));
+      d[idx + 2] = Math.min(255, Math.max(0, b));
+      d[idx + 3] = 255;
+    }
+  }
+
+  srcCtx.putImageData(img, 0, 0);
+  srcData = img;
+  rebuildFilterPyramids();
+  document.getElementById('srcInfoBadge').textContent = `Input: ${w} × ${h} Flat Photo (Zero-Seam Default)`;
+  renderAll(false);
+}
+
+function smoothMirror01(t) {
+  const m = ((t % 2) + 2) % 2;
+  const tri = m <= 1 ? m : 2 - m;
+  return tri * tri * tri * (tri * (tri * 6 - 15) + 10);
+}
+
+function pingPong01(t) {
+  const m = ((t % 2) + 2) % 2;
+  return m <= 1 ? m : 2 - m;
+}
+
+function sampleBufferBilinear(imgData, uu, vv) {
+  const w = imgData.width;
+  const h = imgData.height;
+  const data = imgData.data;
+
+  const uClamped = Math.max(0, Math.min(1, uu));
+  const vClamped = Math.max(0, Math.min(1, vv));
+  const x = uClamped * (w - 1);
+  const y = vClamped * (h - 1);
+  const x0 = Math.max(0, Math.min(w - 1, Math.floor(x)));
+  const y0 = Math.max(0, Math.min(h - 1, Math.floor(y)));
+  const x1 = Math.max(0, Math.min(w - 1, x0 + 1));
+  const y1 = Math.max(0, Math.min(h - 1, y0 + 1));
+  const fx = x - x0;
+  const fy = y - y0;
+
+  const i00 = (y0 * w + x0) * 4;
+  const i10 = (y0 * w + x1) * 4;
+  const i01 = (y1 * w + x0) * 4;
+  const i11 = (y1 * w + x1) * 4;
+
+  const w00 = (1 - fx) * (1 - fy);
+  const w10 = fx * (1 - fy);
+  const w01 = (1 - fx) * fy;
+  const w11 = fx * fy;
+
+  return [
+    data[i00] * w00 + data[i10] * w10 + data[i01] * w01 + data[i11] * w11,
+    data[i00 + 1] * w00 + data[i10 + 1] * w10 + data[i01 + 1] * w01 + data[i11 + 1] * w11,
+    data[i00 + 2] * w00 + data[i10 + 2] * w10 + data[i01 + 2] * w01 + data[i11 + 2] * w11
+  ];
+}
+
+function sampleMultiBand(u, v, seamStrength, forcePureMirror = false) {
+  if (!srcData) return [0, 0, 0];
+
+  const vPad = parseFloat(controls.vCushion.value) / 100;
+  const vv = vPad > 0.0001
+    ? smoothMirror01(-vPad + v * (1 + 2 * vPad))
+    : Math.max(0, Math.min(1, v));
+
+  const uMir = pingPong01(u);
+  const hiMir = sampleBufferBilinear(srcData, uMir, vv);
+
+  if (forcePureMirror || seamStrength >= 0.999) {
+    return hiMir;
+  }
+
+  const uWrap = ((u % 1) + 1) % 1;
+  const hiWrap = sampleBufferBilinear(srcData, uWrap, vv);
+
+  if (seamStrength <= 0.001) {
+    return hiWrap;
+  }
+
+  const bell = Math.max(0, Math.sin(Math.PI * uWrap));
+  const lowPower = 0.25 + seamStrength * 1.4;
+  const wLow = Math.pow(bell, lowPower);
+
+  const hiPower = 0.12 + seamStrength * 2.6;
+  const wHi = Math.pow(bell, hiPower);
+
+  if (!lowFreqData) {
+    return [
+      hiWrap[0] * wHi + hiMir[0] * (1 - wHi),
+      hiWrap[1] * wHi + hiMir[1] * (1 - wHi),
+      hiWrap[2] * wHi + hiMir[2] * (1 - wHi)
+    ];
+  }
+
+  const loWrap = sampleBufferBilinear(lowFreqData, uWrap, vv);
+  const loMir = sampleBufferBilinear(lowFreqData, uMir, vv);
+
+  const detWrap0 = hiWrap[0] - loWrap[0];
+  const detWrap1 = hiWrap[1] - loWrap[1];
+  const detWrap2 = hiWrap[2] - loWrap[2];
+
+  const detMir0 = hiMir[0] - loMir[0];
+  const detMir1 = hiMir[1] - loMir[1];
+  const detMir2 = hiMir[2] - loMir[2];
+
+  const loBlend0 = loWrap[0] * wLow + loMir[0] * (1 - wLow);
+  const loBlend1 = loWrap[1] * wLow + loMir[1] * (1 - wLow);
+  const loBlend2 = loWrap[2] * wLow + loMir[2] * (1 - wLow);
+
+  const detBlend0 = detWrap0 * wHi + detMir0 * (1 - wHi);
+  const detBlend1 = detWrap1 * wHi + detMir1 * (1 - wHi);
+  const detBlend2 = detWrap2 * wHi + detMir2 * (1 - wHi);
+
+  return [
+    Math.min(255, Math.max(0, loBlend0 + detBlend0)),
+    Math.min(255, Math.max(0, loBlend1 + detBlend1)),
+    Math.min(255, Math.max(0, loBlend2 + detBlend2))
+  ];
+}
+
+function sample360Direction(dx, dy, dz) {
+  const poleCap = parseFloat(controls.poleCap.value) / 100;
+  const capSoftness = parseFloat(controls.capSoftness.value) / 100;
+  const seamStrength = parseFloat(controls.seamBlend.value) / 100;
+  const widen = Math.max(0.1, parseFloat(controls.widen.value));
+  const bow = parseFloat(controls.antiCurve.value);
+  const vShift = parseFloat(controls.horizonShift.value) / 100;
+
+  let lon = Math.atan2(dx, dz);
+  let lat = Math.asin(Math.max(-1, Math.min(1, dy)));
+  const cosLat = Math.cos(lat);
+
+  const widenedLon = lon / widen;
+  const lonNorm = Math.max(-1, Math.min(1, widenedLon / Math.PI));
+
+  lat += bow * (lonNorm * lonNorm) * (0.35 + 0.65 * cosLat);
+
+  const uCyl = widenedLon / (2 * Math.PI) + 0.5;
+  const vCyl = 0.5 - (lat / Math.PI) + vShift;
+
+  if (activeMode === 'cylinder') {
+    return sampleMultiBand(uCyl, vCyl, seamStrength, false);
+  }
+
+  if (activeMode === 'pureMirror') {
+    const poleWeight = Math.pow(Math.abs(Math.sin(lat)), 1.35) * poleCap;
+    const uCap = 0.5 + ((dx * 0.42) + (dz * 0.08)) / widen;
+    const u = uCyl * (1 - poleWeight) + uCap * poleWeight;
+    return sampleMultiBand(u, vCyl, 1.0, true);
+  }
+
+  if (activeMode === 'hdriSquish') {
+    const poleWeight = Math.pow(Math.abs(Math.sin(lat)), 1.35) * poleCap;
+    const uCap = 0.5 + ((dx * 0.42) + (dz * 0.08)) / widen;
+    const u = uCyl * (1 - poleWeight) + uCap * poleWeight;
+    return sampleMultiBand(u, vCyl, seamStrength, false);
+  }
+
+  if (activeMode === 'zenithArch') {
+    const absX = Math.abs(dx);
+    const absZ = Math.abs(dz);
+    const p = 2.6;
+    const horizNorm = Math.pow(Math.pow(absX, p) + Math.pow(absZ, p), 1 / p);
+    const archAngle = Math.atan2(dy, Math.max(1e-4, horizNorm));
+    const vArch = 0.5 - (archAngle / Math.PI) + vShift;
+    const domeCompress = 1.0 - (1.0 - cosLat) * 0.24;
+    const uArch = 0.5 + (widenedLon / (2 * Math.PI)) * domeCompress;
+    return sampleMultiBand(
+      uCyl * (1 - poleCap) + uArch * poleCap,
+      vCyl * (1 - poleCap) + vArch * poleCap,
+      seamStrength,
+      false
+    );
+  }
+
+  // Mode 1: Pro Studio 360° Synthesis (Default)
+  const horizonColor = sampleMultiBand(uCyl, vCyl, seamStrength, false);
+  if (poleCap <= 0.001) {
+    return horizonColor;
+  }
+
+  const absDy = Math.abs(dy);
+  const startDy = 0.34 - capSoftness * 0.16;
+  const spanDy = 0.42 + capSoftness * 0.22;
+  const tRaw = Math.max(0, Math.min(1, (absDy - startDy) / spanDy));
+  const capWeight = (tRaw * tRaw * tRaw * (tRaw * (tRaw * 6 - 15) + 10)) * poleCap;
+
+  if (capWeight <= 0.001) {
+    return horizonColor;
+  }
+
+  const denom = Math.max(0.42, absDy);
+  const planeX = (dx / denom) * 0.22;
+  const planeZ = (dz / denom) * 0.22;
+
+  const uPlane = smoothMirror01(0.5 + planeX);
+  const vPlaneRaw = dy >= 0
+    ? (0.12 + planeZ * 0.18)
+    : (0.88 + planeZ * 0.18);
+  const vPlane = smoothMirror01(vPlaneRaw + vShift * 0.35);
+
+  const capCrisp = sampleBufferBilinear(srcData, uPlane, vPlane);
+  const capSoft = midFreqData ? sampleBufferBilinear(midFreqData, uPlane, vPlane) : capCrisp;
+  const softMix = capSoftness * 0.72;
+
+  const capColor = [
+    capCrisp[0] * (1 - softMix) + capSoft[0] * softMix,
+    capCrisp[1] * (1 - softMix) + capSoft[1] * softMix,
+    capCrisp[2] * (1 - softMix) + capSoft[2] * softMix
+  ];
+
+  return [
+    horizonColor[0] * (1 - capWeight) + capColor[0] * capWeight,
+    horizonColor[1] * (1 - capWeight) + capColor[1] * capWeight,
+    horizonColor[2] * (1 - capWeight) + capColor[2] * capWeight
+  ];
+}
+
+function renderEquirectangular(isDraft = false) {
+  const targetW = isDraft ? 512 : 1400;
+  const targetH = isDraft ? 256 : 700;
+  if (equiCanvas.width !== targetW || equiCanvas.height !== targetH) {
+    equiCanvas.width = targetW;
+    equiCanvas.height = targetH;
+  }
+
+  const w = equiCanvas.width;
+  const h = equiCanvas.height;
+  const img = equiCtx.createImageData(w, h);
+  const d = img.data;
+
+  for (let y = 0; y < h; y++) {
+    const vOut = (y + 0.5) / h;
+    const lat = (0.5 - vOut) * Math.PI;
+    const cosLat = Math.cos(lat);
+    const dy = Math.sin(lat);
+
+    for (let x = 0; x < w; x++) {
+      const uOut = (x + 0.5) / w;
+      const lon = (uOut - 0.5) * 2 * Math.PI;
+      const dx = cosLat * Math.sin(lon);
+      const dz = cosLat * Math.cos(lon);
+
+      const [r, g, b] = sample360Direction(dx, dy, dz);
+
+      const idx = (y * w + x) * 4;
+      d[idx] = r;
+      d[idx + 1] = g;
+      d[idx + 2] = b;
+      d[idx + 3] = 255;
+    }
+  }
+  equiCtx.putImageData(img, 0, 0);
+  equiBufferData = img;
+  drawViewerFrame(isDraft);
+}
+
+const faceDefs = [
+  { name: 'SkyboxFt', label: 'Front (_ft)', dir: (u, v) => [u, -v, 1] },
+  { name: 'SkyboxBk', label: 'Back (_bk)', dir: (u, v) => [-u, -v, -1] },
+  { name: 'SkyboxLf', label: 'Left (_lf)', dir: (u, v) => [-1, -v, u] },
+  { name: 'SkyboxRt', label: 'Right (_rt)', dir: (u, v) => [1, -v, -u] },
+  { name: 'SkyboxUp', label: 'Up (_up)', dir: (u, v) => [u, 1, v] },
+  { name: 'SkyboxDn', label: 'Down (_dn)', dir: (u, v) => [u, -1, -v] }
+];
+
+const facesGrid = document.getElementById('facesGrid');
+const faceCanvases = {};
+
+faceDefs.forEach(f => {
+  const div = document.createElement('div');
+  div.className = 'face-item';
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const span = document.createElement('span');
+  span.textContent = f.label;
+  const btn = document.createElement('button');
+  btn.className = 'secondary';
+  btn.textContent = 'Download PNG';
+  btn.onclick = () => downloadFace(f);
+  div.append(c, span, btn);
+  facesGrid.appendChild(div);
+  faceCanvases[f.name] = c;
+});
+
+function renderFacesPreview(isDraft = false) {
+  const targetSize = isDraft ? 96 : 256;
+
+  faceDefs.forEach(f => {
+    const c = faceCanvases[f.name];
+    if (c.width !== targetSize || c.height !== targetSize) {
+      c.width = targetSize;
+      c.height = targetSize;
+    }
+    const ctx = c.getContext('2d');
+    const size = c.width;
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+
+    for (let y = 0; y < size; y++) {
+      const v = 2 * ((y + 0.5) / size) - 1;
+      for (let x = 0; x < size; x++) {
+        const u = 2 * ((x + 0.5) / size) - 1;
+        let [dx, dy, dz] = f.dir(u, v);
+        const inv = 1 / Math.hypot(dx, dy, dz);
+        dx *= inv; dy *= inv; dz *= inv;
+
+        const [r, g, b] = sample360Direction(dx, dy, dz);
+        const idx = (y * size + x) * 4;
+        d[idx] = r;
+        d[idx + 1] = g;
+        d[idx + 2] = b;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+}
+
+function downloadFace(f) {
+  const size = parseInt(controls.faceSize.value, 10);
+  const outC = document.createElement('canvas');
+  outC.width = size;
+  outC.height = size;
+  const ctx = outC.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+
+  for (let y = 0; y < size; y++) {
+    const v = 2 * ((y + 0.5) / size) - 1;
+    for (let x = 0; x < size; x++) {
+      const u = 2 * ((x + 0.5) / size) - 1;
+      let [dx, dy, dz] = f.dir(u, v);
+      const inv = 1 / Math.hypot(dx, dy, dz);
+      dx *= inv; dy *= inv; dz *= inv;
+
+      const [r, g, b] = sample360Direction(dx, dy, dz);
+      const idx = (y * size + x) * 4;
+      d[idx] = r;
+      d[idx + 1] = g;
+      d[idx + 2] = b;
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const link = document.createElement('a');
+  link.download = f.name + '.png';
+  link.href = outC.toDataURL('image/png');
+  link.click();
+}
+
+document.getElementById('downloadAllBtn').addEventListener('click', () => {
+  faceDefs.forEach((f, i) => {
+    setTimeout(() => downloadFace(f), i * 180);
+  });
+});
+
+document.getElementById('downloadEquiBtn').addEventListener('click', () => {
+  renderEquirectangular(false);
+  const link = document.createElement('a');
+  link.download = 'converted_equirectangular_2x1.png';
+  link.href = equiCanvas.toDataURL('image/png');
+  link.click();
+});
+
+let rafPending = false;
+let settleTimer = null;
+
+function renderAll(isDraft = false) {
+  updateLabels();
+  if (!srcData) return;
+  renderEquirectangular(isDraft);
+  renderFacesPreview(isDraft);
+}
+
+function handleSliderInput(e) {
+  updateLabels();
+  if (e && e.target === controls.cameraFov) {
+    scheduleViewerDraw(true);
+    return;
+  }
+  if (!rafPending) {
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      renderAll(true);
+    });
+  }
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    renderAll(false);
+  }, 140);
+}
+
+Object.values(controls).forEach(el => {
+  el.addEventListener('input', handleSliderInput);
+  el.addEventListener('change', e => {
+    if (e && e.target === controls.cameraFov) {
+      scheduleViewerDraw(false);
+      return;
+    }
+    clearTimeout(settleTimer);
+    renderAll(false);
+  });
+});
+
+const fileInput = document.getElementById('fileInput');
+const uploadBox = document.getElementById('uploadBox');
+
+function loadImageFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 4096;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      srcCanvas.width = Math.round(img.width * scale);
+      srcCanvas.height = Math.round(img.height * scale);
+      srcCtx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
+      srcData = srcCtx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
+      rebuildFilterPyramids();
+
+      const ratio = (img.width / img.height).toFixed(2);
+      document.getElementById('srcInfoBadge').textContent =
+        `Input: ${img.width} × ${img.height} Flat Photo (${ratio}:1)`;
+      renderAll(false);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+fileInput.addEventListener('change', e => loadImageFile(e.target.files[0]));
+uploadBox.addEventListener('dragover', e => { e.preventDefault(); uploadBox.style.borderColor = '#3b82f6'; });
+uploadBox.addEventListener('dragleave', () => { uploadBox.style.borderColor = '#242b3a'; });
+uploadBox.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadBox.style.borderColor = '#242b3a';
+  loadImageFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('resetGridBtn').addEventListener('click', buildDefaultFlatPhoto);
+window.addEventListener('resize', () => scheduleViewerDraw(false));
+
+buildDefaultFlatPhoto();
+</script>
+</body>
+</html>
